@@ -1,0 +1,2 @@
+# Stub ASCII only — SlowAPI defaults to reading .env with locale encoding on Windows,
+# which breaks UTF-8 .env. Rate limits use os.environ / code, not this file.
