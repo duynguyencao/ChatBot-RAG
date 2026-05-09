@@ -43,6 +43,7 @@ export default function App() {
   const [uploadTags, setUploadTags] = useState("");
   const [uploadBusy, setUploadBusy] = useState(false);
   const [docBusyId, setDocBusyId] = useState<string | null>(null);
+  const [convBusyId, setConvBusyId] = useState<string | null>(null);
   const replaceFileInputRef = useRef<HTMLInputElement>(null);
   const replaceDocIdRef = useRef<string | null>(null);
 
@@ -256,6 +257,33 @@ export default function App() {
     }
   }
 
+  async function handleDeleteConversation(c: Conversation) {
+    const label = c.title || `${c.id.slice(0, 8)}…`;
+    if (
+      !window.confirm(
+        `Xóa phiên hội thoại và toàn bộ tin?\n\n"${label}"\n\nHành động không hoàn tác.`,
+      )
+    ) {
+      return;
+    }
+    setErr(null);
+    setConvBusyId(c.id);
+    try {
+      const r = await apiFetch(`/api/v1/conversations/${c.id}`, { method: "DELETE" });
+      await parseJson<unknown>(r);
+      if (activeId === c.id) {
+        setActiveId(null);
+        setMessages([]);
+      }
+      await loadConversations();
+      flashInfo(`Đã xóa phiên "${label}".`);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setConvBusyId(null);
+    }
+  }
+
   async function handleNewChat() {
     setErr(null);
     setLoading(true);
@@ -400,22 +428,36 @@ export default function App() {
             <p className="conv-empty">Chưa có phiên — bấm &quot;Phiên mới&quot;.</p>
           )}
           {conversations.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={`conv-item ${activeId === c.id ? "active" : ""}`}
-              onClick={() => {
-                setActiveId(c.id);
-                setMainTab("chat");
-              }}
-            >
-              <span className="conv-item-title">{c.title || c.id.slice(0, 8) + "…"}</span>
-              {c.department ? (
-                <span className="conv-item-sub">Phòng ban: {c.department}</span>
-              ) : (
-                <span className="conv-item-sub muted">Không lọc phòng ban</span>
-              )}
-            </button>
+            <div key={c.id} className="conv-item-row">
+              <button
+                type="button"
+                className={`conv-item ${activeId === c.id ? "active" : ""}`}
+                onClick={() => {
+                  setActiveId(c.id);
+                  setMainTab("chat");
+                }}
+              >
+                <span className="conv-item-title">{c.title || c.id.slice(0, 8) + "…"}</span>
+                {c.department ? (
+                  <span className="conv-item-sub">Phòng ban: {c.department}</span>
+                ) : (
+                  <span className="conv-item-sub muted">Không lọc phòng ban</span>
+                )}
+              </button>
+              <button
+                type="button"
+                className="conv-delete"
+                aria-label={`Xóa phiên ${c.title || c.id.slice(0, 8)}`}
+                disabled={convBusyId === c.id || loading}
+                title="Xóa phiên"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void handleDeleteConversation(c);
+                }}
+              >
+                ×
+              </button>
+            </div>
           ))}
         </div>
         <div className="settings">

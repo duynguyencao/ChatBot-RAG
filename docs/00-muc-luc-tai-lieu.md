@@ -53,7 +53,7 @@ Thứ tự đọc gợi ý cho người mới và khi triển khai production. T
 
 | # | Tài liệu | Nội dung |
 |---|----------|----------|
-| **11** | [11-san-pham-cong-nghe-tu-dau-den-cuoi.md](11-san-pham-cong-nghe-tu-dau-den-cuoi.md) | **Lộ trình từ pipeline → API → chat → React → vận hành**; bảng stack; sơ đồ kiến trúc |
+| **11** | [11-san-pham-cong-nghe-tu-dau-den-cuoi.md](11-san-pham-cong-nghe-tu-dau-den-cuoi.md) | **Lộ trình + kiến trúc bám sát code** (file, luồng, bảng endpoint, Mermaid) |
 
 ---
 

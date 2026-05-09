@@ -44,6 +44,12 @@ def _post(path: str, json_body: dict | None = None) -> dict:
     return r.json()
 
 
+def _delete(path: str) -> dict:
+    r = requests.delete(f"{API_BASE}{path}", headers=_api_headers(), timeout=120)
+    r.raise_for_status()
+    return r.json()
+
+
 def main() -> None:
     st.set_page_config(page_title="RAG Chat", layout="wide")
     st.title("RAG — Chat đa lượt")
@@ -75,6 +81,19 @@ def main() -> None:
             idx = ids.index(st.session_state.conversation_id) if st.session_state.conversation_id in ids else 0
             choice = st.selectbox("Chọn phiên", range(len(ids)), format_func=lambda i: labels[i], index=idx)
             st.session_state.conversation_id = ids[choice]
+
+        if (
+            st.session_state.conversation_id
+            and st.button("🗑 Xóa phiên đang chọn", key="del_conv_btn")
+        ):
+            try:
+                cid_del = st.session_state.conversation_id
+                _delete(f"/api/v1/conversations/{cid_del}")
+                st.session_state.conversation_id = None
+                st.success("Đã xóa phiên.")
+                st.rerun()
+            except requests.HTTPError as e:
+                st.error(f"Lỗi xóa: {e.response.text if e.response else e}")
 
     cid = st.session_state.conversation_id
     if not cid:

@@ -55,6 +55,14 @@ Danh sách phiên, `updated_at` mới nhất trước.
 
 ---
 
+### `DELETE /api/v1/conversations/{conversation_id}`
+
+Xóa phiên và toàn bộ tin nhắn trong phiên (FK `ON DELETE CASCADE` trên `chat_messages`, với SQLite đã bật `PRAGMA foreign_keys=ON` trong `database.py`).
+
+**Response:** `{ "ok": true, "conversation_id": "..." }`
+
+---
+
 ### `GET /api/v1/conversations/{conversation_id}/messages`
 
 Toàn bộ tin trong phiên, thời gian tăng dần.

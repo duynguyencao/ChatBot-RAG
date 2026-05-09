@@ -89,6 +89,22 @@ def get_messages(
     return [chat_message_to_out(m) for m in rows]
 
 
+@chat_router.delete("/conversations/{conversation_id}")
+def delete_conversation(
+    conversation_id: str,
+    db: Annotated[Session, Depends(get_db)],
+):
+    """
+    Xóa phiên và **toàn bộ tin nhắn** (SQLite `FOREIGN KEY ... ON DELETE CASCADE` khi đã bật PRAGMA).
+    """
+    conv = db.get(Conversation, conversation_id)
+    if not conv:
+        raise HTTPException(404, "Không tìm thấy phiên hội thoại")
+    db.delete(conv)
+    db.commit()
+    return {"ok": True, "conversation_id": conversation_id}
+
+
 @chat_router.post("/conversations/{conversation_id}/messages", response_model=SendMessageResponse)
 @limiter.limit(_CHAT_RATE)
 def post_message(
