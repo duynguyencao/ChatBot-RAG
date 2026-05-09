@@ -1,6 +1,6 @@
 # Sản phẩm chatRAG: công nghệ từ đầu đến trạng thái hiện tại
 
-Tài liệu này mô tả **lộ trình kỹ thuật trong repo** — từ pipeline RAG học từng bước đến **API thương mại hóa**, **chat đa lượt**, **giao diện React**, và các lớp **vận hành / bảo mật / triển khai**. Đọc kèm [00-muc-luc-tai-lieu.md](00-muc-luc-tai-lieu.md) để tra cứu từng chủ đề sâu hơn (`01` … `10`).
+Tài liệu này mô tả **lộ trình kỹ thuật trong repo** — từ pipeline RAG học từng bước đến **API thương mại hóa**, **chat đa lượt**, **giao diện React**, và các lớp **vận hành / bảo mật / triển khai**. Đọc kèm [00-muc-luc-tai-lieu.md](00-muc-luc-tai-lieu.md) để tra cứu từng chủ đề sâu hơn (`01` … `11`).
 
 ---
 

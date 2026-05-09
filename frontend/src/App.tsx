@@ -50,34 +50,59 @@ export default function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthErr, setHealthErr] = useState(false);
 
+  const [conversationsLoading, setConversationsLoading] = useState(true);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [docsLoading, setDocsLoading] = useState(false);
+
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const composerInputRef = useRef<HTMLTextAreaElement>(null);
+
   const loadConversations = useCallback(async () => {
     setErr(null);
-    const r = await apiFetch("/api/v1/conversations?limit=50");
-    const data = await parseJson<Conversation[]>(r);
-    setConversations(data);
+    setConversationsLoading(true);
+    try {
+      const r = await apiFetch("/api/v1/conversations?limit=50");
+      const data = await parseJson<Conversation[]>(r);
+      setConversations(data);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : String(e));
+      setConversations([]);
+    } finally {
+      setConversationsLoading(false);
+    }
   }, []);
 
   const loadDocuments = useCallback(async () => {
+    setDocsLoading(true);
     try {
       const r = await apiFetch(`/api/v1/documents?include_deleted=${includeDeleted}`);
       const data = await parseJson<DocumentRow[]>(r);
       setDocuments(data);
-    } catch {
+    } catch (e: unknown) {
       setDocuments([]);
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDocsLoading(false);
     }
   }, [includeDeleted]);
 
   const loadMessages = useCallback(async (cid: string) => {
     setErr(null);
-    const r = await apiFetch(`/api/v1/conversations/${cid}/messages`);
-    const data = await parseJson<ChatMessage[]>(r);
-    setMessages(data);
+    setMessagesLoading(true);
+    try {
+      const r = await apiFetch(`/api/v1/conversations/${cid}/messages`);
+      const data = await parseJson<ChatMessage[]>(r);
+      setMessages(data);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : String(e));
+      setMessages([]);
+    } finally {
+      setMessagesLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    loadConversations().catch((e: unknown) =>
-      setErr(e instanceof Error ? e.message : String(e)),
-    );
+    loadConversations().catch(() => undefined);
   }, [loadConversations]);
 
   useEffect(() => {
@@ -113,10 +138,21 @@ export default function App() {
       setMessages([]);
       return;
     }
-    loadMessages(activeId).catch((e: unknown) =>
-      setErr(e instanceof Error ? e.message : String(e)),
-    );
+    loadMessages(activeId).catch(() => undefined);
   }, [activeId, loadMessages]);
+
+  useEffect(() => {
+    if (mainTab !== "chat") return;
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, mainTab]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setErr(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   function flashInfo(msg: string) {
     setInfo(msg);
@@ -246,7 +282,6 @@ export default function App() {
     if (!text || !activeId) return;
     setErr(null);
     setLoading(true);
-    setInput("");
     try {
       const r = await apiFetch(`/api/v1/conversations/${activeId}/messages`, {
         method: "POST",
@@ -260,6 +295,8 @@ export default function App() {
       await parseJson<unknown>(r);
       await loadMessages(activeId);
       await loadConversations();
+      setInput("");
+      setTimeout(() => composerInputRef.current?.focus(), 0);
     } catch (e: unknown) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -326,6 +363,7 @@ export default function App() {
           uploadTags={uploadTags}
           setUploadTags={setUploadTags}
           uploadBusy={uploadBusy}
+          docsLoading={docsLoading}
           onUpload={handleUpload}
           documents={documents}
           includeDeleted={includeDeleted}
@@ -353,6 +391,14 @@ export default function App() {
           + Phiên mới
         </button>
         <div className="conv-list">
+          {conversationsLoading && (
+            <p className="conv-loading" role="status">
+              Đang tải phiên…
+            </p>
+          )}
+          {!conversationsLoading && conversations.length === 0 && (
+            <p className="conv-empty">Chưa có phiên — bấm &quot;Phiên mới&quot;.</p>
+          )}
           {conversations.map((c) => (
             <button
               key={c.id}
@@ -404,9 +450,12 @@ export default function App() {
         </div>
       </aside>
       <main className="main">
-        <div className="main-tabs">
+        <div className="main-tabs" role="tablist" aria-label="Chế độ trả lời">
           <button
             type="button"
+            role="tab"
+            aria-selected={mainTab === "chat"}
+            id="tab-chat"
             className={`main-tab ${mainTab === "chat" ? "active" : ""}`}
             onClick={() => setMainTab("chat")}
           >
@@ -414,6 +463,9 @@ export default function App() {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={mainTab === "query"}
+            id="tab-query"
             className={`main-tab ${mainTab === "query" ? "active" : ""}`}
             onClick={() => setMainTab("query")}
           >
@@ -421,11 +473,25 @@ export default function App() {
           </button>
         </div>
 
-        {info && <div className="info-banner">{info}</div>}
-        {err && <div className="error">{err}</div>}
+        {info && (
+          <div className="info-banner" role="status">
+            <span className="banner-text">{info}</span>
+            <button type="button" className="banner-dismiss" aria-label="Đóng thông báo" onClick={() => setInfo(null)}>
+              ×
+            </button>
+          </div>
+        )}
+        {err && (
+          <div className="error-banner" role="alert" aria-live="assertive">
+            <p className="error-text">{err}</p>
+            <button type="button" className="banner-dismiss" aria-label="Đóng lỗi" onClick={() => setErr(null)}>
+              ×
+            </button>
+          </div>
+        )}
 
         {mainTab === "query" && (
-          <div className="query-workspace">
+          <div className="query-workspace" role="tabpanel" aria-labelledby="tab-query" id="panel-query">
             <p className="query-intro">
               Một câu hỏi — không ghi vào phiên hội thoại. Tham số giống{" "}
               <code className="rag-code">QueryRequest</code> (question, top_k, department).
@@ -459,14 +525,23 @@ export default function App() {
               rows={4}
               disabled={queryLoading}
             />
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={queryLoading || !queryText.trim()}
-              onClick={() => void handleQuerySubmit()}
-            >
-              {queryLoading ? "Đang truy vấn…" : "Gửi (query)"}
-            </button>
+            <div className="query-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={queryLoading || !queryText.trim()}
+                onClick={() => void handleQuerySubmit()}
+              >
+                {queryLoading ? (
+                  <>
+                    <span className="ux-spinner-btn" aria-hidden />
+                    Đang truy vấn…
+                  </>
+                ) : (
+                  "Gửi (query)"
+                )}
+              </button>
+            </div>
             {queryResult && (
               <div className="query-result">
                 <h3 className="query-result-title">Trả lời</h3>
@@ -491,7 +566,7 @@ export default function App() {
         )}
 
         {mainTab === "chat" && (
-          <div className="chat-workspace">
+          <div className="chat-workspace" role="tabpanel" aria-labelledby="tab-chat" id="panel-chat">
             {activeId && activeConv && (
               <div className="main-hint">
                 Phiên đang chọn — lọc retrieve theo phòng ban:{" "}
@@ -508,7 +583,18 @@ export default function App() {
             )}
             {activeId && (
               <>
-                <div className="messages">
+                <div className="messages" aria-busy={messagesLoading || loading}>
+                  {messagesLoading && messages.length === 0 && (
+                    <div className="messages-loading" role="status">
+                      <span className="ux-spinner" />
+                      Đang tải lịch sử…
+                    </div>
+                  )}
+                  {!messagesLoading && messages.length === 0 && (
+                    <div className="messages-empty" role="status">
+                      <p>Chưa có tin trong phiên này. Gõ câu hỏi bên dưới — bot trả lời từ tài liệu đã upload.</p>
+                    </div>
+                  )}
                   {messages.map((m) => (
                     <div key={m.id} className={`bubble ${m.role}`}>
                       {m.content}
@@ -534,6 +620,7 @@ export default function App() {
                       )}
                     </div>
                   ))}
+                  <div ref={messagesEndRef} />
                 </div>
                 <div className="composer">
                   <div className="toolbar">
@@ -566,6 +653,7 @@ export default function App() {
                   </div>
                   <div className="composer-row">
                     <textarea
+                      ref={composerInputRef}
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
                       placeholder="Nhập câu hỏi về nội dung trong tài liệu đã upload…"
@@ -576,14 +664,22 @@ export default function App() {
                         }
                       }}
                       disabled={loading}
+                      aria-label="Nội dung câu hỏi"
                     />
                     <button
                       type="button"
-                      className="btn btn-primary"
+                      className="btn btn-primary btn-send"
                       onClick={() => void handleSend()}
-                      disabled={loading}
+                      disabled={loading || !input.trim()}
                     >
-                      Gửi
+                      {loading ? (
+                        <>
+                          <span className="ux-spinner-btn" aria-hidden />
+                          Đang gửi…
+                        </>
+                      ) : (
+                        "Gửi"
+                      )}
                     </button>
                   </div>
                 </div>

@@ -7,6 +7,7 @@ interface DocumentsSectionProps {
   uploadTags: string;
   setUploadTags: (v: string) => void;
   uploadBusy: boolean;
+  docsLoading: boolean;
   onUpload: (files: FileList | null) => void;
   documents: DocumentRow[];
   includeDeleted: boolean;
@@ -34,6 +35,7 @@ export function DocumentsSection({
   uploadTags,
   setUploadTags,
   uploadBusy,
+  docsLoading,
   onUpload,
   documents,
   includeDeleted,
@@ -99,12 +101,21 @@ export function DocumentsSection({
           tabIndex={-1}
           onChange={(e) => void onReplaceFileSelected(e)}
         />
-        <div className="section-label">Tài liệu ({documents.length})</div>
-        {documents.length === 0 ? (
+        <div className="section-label">
+          Tài liệu ({documents.length})
+          {docsLoading ? <span className="ux-spinner-inline" aria-hidden /> : null}
+        </div>
+        {docsLoading && documents.length === 0 ? (
+          <p className="doc-muted doc-loading-hint" role="status">
+            Đang tải danh sách…
+          </p>
+        ) : null}
+        {!docsLoading && documents.length === 0 ? (
           <p className="doc-muted" style={{ margin: 0 }}>
             Chưa có — upload PDF/DOCX/HTML…
           </p>
-        ) : (
+        ) : null}
+        {documents.length > 0 ? (
           <ul className="doc-rows">
             {documents.map((d) => (
               <li key={d.id} className={`doc-row ${d.deleted ? "doc-row-deleted" : ""}`}>
@@ -186,7 +197,7 @@ export function DocumentsSection({
               </li>
             ))}
           </ul>
-        )}
+        ) : null}
       </div>
     </div>
   );

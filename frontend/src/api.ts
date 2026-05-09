@@ -33,7 +33,6 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   const headers = new Headers(init.headers);
   const k = getStoredApiKey();
   if (k) headers.set("X-API-Key", k);
-  // FormData: không set Content-Type — trình duyệt tự thêm boundary multipart
   if (init.body instanceof FormData) {
     headers.delete("Content-Type");
   } else if (!headers.has("Content-Type") && init.body && typeof init.body === "string") {
@@ -42,10 +41,61 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   return fetch(url, { ...init, headers });
 }
 
+/** Thông điệp thân thiện theo mã HTTP (tiếng Việt). */
+function friendlyHttpStatus(status: number): string {
+  switch (status) {
+    case 400:
+      return "Yêu cầu không hợp lệ (400).";
+    case 401:
+      return "Chưa xác thực hoặc API key sai (401).";
+    case 403:
+      return "Không có quyền truy cập (403).";
+    case 404:
+      return "Không tìm thấy tài nguyên hoặc không có đoạn phù hợp (404).";
+    case 413:
+      return "File quá lớn (413).";
+    case 422:
+      return "Dữ liệu gửi lên không đúng định dạng (422).";
+    case 429:
+      return "Quá nhiều yêu cầu — thử lại sau (429).";
+    case 503:
+      return "Dịch vụ tạm không sẵn sàng — kiểm tra GEMINI_API_KEY hoặc backend (503).";
+    default:
+      return `Lỗi HTTP ${status}`;
+  }
+}
+
+/**
+ * Đọc body lỗi: FastAPI thường trả `{"detail": "..."}` hoặc mảng validation.
+ */
+export async function getApiErrorMessage(r: Response): Promise<string> {
+  const raw = await r.text();
+  if (raw) {
+    try {
+      const j = JSON.parse(raw) as { detail?: unknown };
+      if (typeof j.detail === "string") return j.detail;
+      if (Array.isArray(j.detail)) {
+        const parts = j.detail
+          .map((x: { msg?: string; loc?: unknown }) => x.msg)
+          .filter(Boolean);
+        if (parts.length) return parts.join(" · ");
+      }
+      if (j.detail != null && typeof j.detail === "object") {
+        const d = j.detail as Record<string, unknown>;
+        if (typeof d.message === "string") return d.message;
+      }
+    } catch {
+      return raw.slice(0, 500);
+    }
+    return raw.slice(0, 500);
+  }
+  return friendlyHttpStatus(r.status);
+}
+
 export async function parseJson<T>(r: Response): Promise<T> {
   if (!r.ok) {
-    const t = await r.text();
-    throw new Error(t || `HTTP ${r.status}`);
+    const msg = await getApiErrorMessage(r);
+    throw new Error(msg);
   }
   return r.json() as Promise<T>;
 }
